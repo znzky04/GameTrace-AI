@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}手动领奖 · GameTrace AI{% endblock %}
+{% block head %}
+    <link rel="stylesheet" href="{{ url_for('static', path='sandbox.css') }}">
+    <script defer src="{{ url_for('static', path='sandbox.js') }}"></script>
+{% endblock %}
+{% block content %}
+<div id="sandbox" lang="zh-CN">
+  <header class="intro">
+    <div>
+      <a id="back" href="/lab">← 返回测试台</a>
+      <h1>手动领奖</h1>
+      <p>本机受控测试 · 每名玩家每个活动日可领 100 金币。活动日按北京时间凌晨 4 点刷新。</p>
+    </div>
+    <div class="launch">
+      <label for="build">新局版本</label>
+      <select id="build" disabled>
+        <option value="bad">故障版</option>
+        <option value="fixed">修复版</option>
+        <option value="normal">正常版</option>
+      </select>
+      <button id="reset" type="button" disabled>开新局</button>
+    </div>
+  </header>
+  <noscript>请启用 JavaScript 后重新加载。</noscript>
+  <div class="notice-line">
+    <span id="notice" role="status">正在读取本局状态…</span>
+    <button id="refresh" type="button" disabled>刷新状态</button>
+  </div>
+  <p id="error" role="alert" hidden></p>
+
+  <div class="console">
+    <section class="wallet" aria-label="本局钱包">
+      <div class="session">
+        <strong id="build-name">尚未开局</strong>
+        <time id="day">—</time>
+        <span id="steps">0 / 20 步</span>
+      </div>
+      <dl class="amounts">
+        <div><dt>实际余额</dt><dd id="balance">—</dd></div>
+        <div><dt>预期余额</dt><dd id="expected">—</dd></div>
+        <div><dt>差额</dt><dd id="difference">—</dd></div>
+      </dl>
+      <div class="result" aria-live="polite">
+        <strong id="verdict">等待开局</strong>
+        <span id="reason">选择版本并开新局，再尝试领取奖励。</span>
+      </div>
+      <p class="player">玩家 <code id="player">—</code> · 初始余额 <span id="opening">—</span></p>
+    </section>
+    <section class="controls" aria-label="本局操作">
+      <h2>日常操作</h2>
+      <div class="basic">
+        <button type="button" data-action="claim" disabled>领取</button>
+        <button type="button" data-action="retry" disabled>同请求重发</button>
+        <button type="button" data-action="next_day" disabled>下一天</button>
+      </div>
+      <h2>故障测试</h2>
+      <div class="faults">
+        <button type="button" data-action="timeout" disabled>读超时</button>
+        <button type="button" data-action="race" disabled>双连接并发</button>
+        <button type="button" data-action="rollback" disabled>事务回滚</button>
+        <button type="button" data-action="wrong_amount" disabled>金额异常</button>
+      </div>
+      <p>并发、回滚和金额异常需在当天首次入账前测试。下一天只切换日期，最晚到 12 月 31 日。</p>
+    </section>
+  </div>
+
+  <details class="guide">
+    <summary>自测示例 · 如何证明一次重发导致了重复入账？</summary>
+    <ol>
+      <li>用故障版开新局，点击「领取」再点「同请求重发」。核对两次请求 ID，查看同日是否出现两笔不同流水，余额是否多出 100 金币。</li>
+      <li>导出本局 JSON，用修复版开新局，重复以上操作。核对第二次响应、流水笔数和余额差额。</li>
+      <li>点击「下一天」，先试「读超时」再重发。核对读超时那一步的余额快照与服务事件，检查客户端没收到响应时数据库是否已入账。</li>
+    </ol>
+  </details>
+
+  <div class="evidence-title">
+    <h2>本局证据</h2>
+    <button id="export" type="button" disabled>导出本局 JSON ↓</button>
+    <button id="export-log" type="button" disabled>服务事件 JSONL ↓</button>
+  </div>
+  <p>开新局前可保存本局 JSON，包含逐步查账结果。将 JSONL 导入<a href="/">日志分析</a>，可单独检查服务事件。</p>
+  <section id="actions" aria-label="操作记录"></section>
+  <section id="ledger" aria-label="逐笔流水"></section>
+  <section id="requests" aria-label="请求与响应"></section>
+  <section id="events" aria-label="服务事件"></section>
+</div>
+{% endblock %}

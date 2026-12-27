@@ -1,0 +1,43 @@
+name: Reward regression lab
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mysql:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install editable project and lab dependencies
+        run: |
+          python -m pip install -e ".[dev]" -r requirements-lab.txt
+          python -m pip check
+      - name: Verify and extract MySQL in the lab workspace
+        shell: pwsh
+        run: |
+          $dir = New-Item -ItemType Directory -Path artifacts/ci-lab -Force
+          $zip = Join-Path $dir 'mysql.zip'
+          $url = 'https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.13.1-winx64.zip'
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          $expected = 'B96B13299BD0E74DEAF543AE77D7AEA5DAC57BFAE24AE30902D8899912A43382'
+          if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) {
+            throw 'Unexpected MySQL archive'
+          }
+          Expand-Archive -LiteralPath $zip -DestinationPath $dir
+          $bin = Join-Path $dir 'mysql-8.4.13.1-winx64/bin/mysqld.exe'
+          if ((Get-AuthenticodeSignature -LiteralPath $bin).Status -ne 'Valid') {
+            throw 'Invalid mysqld signature'
+          }
+          "LAB_MYSQL=$bin" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Test using isolated InnoDB
+        run: python -m gametrace.lab test --workspace artifacts/ci-lab --mysqld "$env:LAB_MYSQL"
+      - name: Verify missing steps and missing evidence
+        run: python -m gametrace.lab run --functional --workspace artifacts/ci-lab --mysqld "$env:LAB_MYSQL"
+      - name: Verify all candidate steps and bounded bursts
+        run: python -m gametrace.lab run --complete --workspace artifacts/ci-lab --mysqld "$env:LAB_MYSQL"

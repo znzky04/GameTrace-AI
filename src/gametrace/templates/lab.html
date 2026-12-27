@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}奖励回归测试台 · GameTrace AI{% endblock %}
+{% block head %}
+    <link rel="stylesheet" href="{{ url_for('static', path='lab.css') }}">
+    <script defer src="{{ url_for('static', path='lab.js') }}"></script>
+{% endblock %}
+{% block content %}
+<div id="lab" lang="zh-CN">
+  <header class="lab-title">
+    <div>
+      <h1>奖励回归测试台</h1>
+      <p>核对每日签到的请求、事件和入账流水。</p>
+    </div>
+    {% if interactive %}<a class="manual-link" id="manual" href="/lab/sandbox">手动领奖 <span aria-hidden="true">↗</span></a>{% endif %}
+  </header>
+  <div class="run-tools">
+    {% if interactive %}
+    <label for="mode">测试计划</label>
+    <select id="mode">
+      <option value="controls">反例对照</option>
+      <option value="complete" {% if complete %}selected{% endif %}>完整复验</option>
+    </select>
+    <label class="load-option">
+      <input id="load" type="checkbox" {% if functional %}disabled data-fixed{% else %}checked{% endif %}>
+      加跑 16 轮压测
+    </label>
+    {% endif %}
+    <button id="run-suite" {% if data is defined %}hidden{% endif %} type="button" disabled aria-describedby="run-state">
+      <svg width="15" height="16" viewBox="0 0 15 16" aria-hidden="true"><path d="M2 1 14 8 2 15Z" fill="currentColor"/></svg>
+      执行测试
+    </button>
+  </div>
+  <p id="run-state" role="status">正在读取测试记录…</p>
+  <div id="lab-error" role="alert" hidden></div>
+  <div class="report-tools">
+    <label for="history">执行记录</label>
+    <select id="history" disabled><option>暂无记录</option></select>
+    <button type="button" id="refresh" {% if data is defined %}hidden{% endif %}>刷新</button>
+    <a id="export" hidden download>下载 JSON ↓</a>
+    {% if local_reports %}<a id="offline" hidden download>离线 HTML ↓</a>{% endif %}
+  </div>
+  <div class="report-meta">
+    <p id="report-info" class="meta"></p>
+    {% if local_reports %}
+    <span id="checked" role="status"></span>
+    <button type="button" id="open-file">核验本地 JSON</button>
+    <input type="file" id="verify-file" accept=".json,application/json" hidden>
+    {% endif %}
+  </div>
+  {% if local_reports %}<div id="check-result" role="status" hidden></div>{% endif %}
+  <div id="candidate" hidden></div>
+  <nav class="lab-nav" aria-label="测试台视图">
+    <a href="#overview">总览</a>
+    <a href="#plan">用例计划</a>
+    <a href="#evidence">执行与证据</a>
+    <a href="#performance">性能</a>
+    <a href="#compare">版本复验</a>
+  </nav>
+  <noscript>请启用 JavaScript 后重新加载测试台。</noscript>
+  <section id="lab-view" tabindex="-1" aria-label="当前视图"></section>
+</div>
+{% endblock %}

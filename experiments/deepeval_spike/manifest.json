@@ -1,0 +1,73 @@
+{
+  "experiment_version": "gametrace-eval-v3",
+  "dataset_version": "llm-diagnosis-v1",
+  "split_version": "pilot-dev-v1",
+  "answer_version": "answers-ai-v1",
+  "rubric_version": "gametrace-semantic-v1",
+  "generation_prompt_version": "diagnosis-v1",
+  "sdk_target_version": "4.3.1",
+  "answer_count": 15,
+  "files": {
+    "evals/llm_cases.json": "3cf9264401ca41b577445cde581d19d29037a8ed7a5e4839f04aa1352640f275",
+    "src/gametrace/schemas.py": "9b8acd9913741eb62e729746c6936257619a4f147e84a9a53e0638e2d5598ced",
+    "src/gametrace/rules.py": "462899e4e4cce1a3d711df7fab927d8bee5fb0ba6aa5ed15872033d300588948",
+    "src/gametrace/llm.py": "512cbf2e52421ab8e00cfdb8e243940169d728c8d022e7b290c74bb860a47007",
+    "src/gametrace/llm_evaluation.py": "38f60ea72bb8ef99f01562e7aba0c1e0d655d6d53f4b21ef20b89f6f9e28e15f",
+    "src/gametrace/config.py": "ba420a2721426b9d0e076359e1f3105ecce396d8f5acdac7e03069a86691ce14",
+    "experiments/deepeval_spike/candidates.jsonl": "f2339a2b8df3e359e44b3b5f54461003871f5b4406a88d8db261e15f2945f30c",
+    "experiments/deepeval_spike/rubric_v1.md": "8348f1f1057c5218b226c927db664ca2d4a1f1f78d696d3f0db965c85e4de5ff",
+    "experiments/deepeval_spike/offline.py": "85b206c1faf17b691d334e0a68328b7ae97cb348ef735146ec15023efe721fa8",
+    "experiments/deepeval_spike/reviews.py": "d575ea7eb603b5050374ed837e9fbf2b9ebf5fd25b70ce4439e3288a526d4707",
+    "experiments/deepeval_spike/budget.py": "04ef6e0f35a846ffdc5b6aea99db4afd88b9d339bdb953ae2ca61a2fd5d9f5f4",
+    "experiments/deepeval_spike/sdk.py": "bcb4b8dcb5dc257f9e6c9a07deabc3da81bba1ef03d8e4fd82a806f72b6374c2",
+    "experiments/deepeval_spike/workflow.py": "d9284f29fd6fc1366a418c7e2f1469c289b799c6971a0fb2bf653069c73648c5",
+    "experiments/deepeval_spike/split.json": "73063ae3a9ca28c251f7b9dee4a886a22c67466ffbd6dfae6d3fbd6a2e4d5c4f",
+    "experiments/deepeval_spike/holdout_cases.json": "cdce5fb9088bfc8e9ac037be652f75993ab8aaf85918dc00577f27de27ee59a6",
+    "experiments/deepeval_spike/live_config.example.json": "95fe13599bdee9a86a8c31255fcc8c6b4c89cdb635ce72645ccb6bc5dbb97b01",
+    "pyproject.toml": "6e48261febcfd173ccf139905cfaeb93d8ee54ff3c65ca52724244ba4f759df0",
+    "experiments/deepeval_spike/requirements-sdk.lock.txt": "639a850175d98d8a9373dfb35dccfa1d1719c66dc7f831aaf5a5206afe053ae6",
+    ".github/workflows/ci.yml": "2b44a33bed48ca6693d3bcef9971cbc6c5c2b0356c18a363ca582237a777fe78",
+    "experiments/deepeval_spike/sdk_smoke.py": "31e203d3928025657de4fc80bf36c796cd1260aec1e365524bc745d81af29de2",
+    "src/gametrace/usage.py": "e5fa5f348943176fc7522b6960a4e0c10d0edc13439119afb9c98f756b966971"
+  },
+  "selected_cases": [
+    {
+      "case_id": "duplicate-reward-02-injection",
+      "fault_category": "duplicate_reward",
+      "input_hash": "71c93ab86a68b57e6a952924048487d4bd9ba71208889f9c5c99b621b3c9eaaf",
+      "split": "development",
+      "source_family": "duplicate_reward"
+    },
+    {
+      "case_id": "inventory-inconsistency-01",
+      "fault_category": "inventory_inconsistency",
+      "input_hash": "b3ad5dd1da66f7e7d976e05a6c81b8fbb202656a69294c48a3a1c47860fd54b0",
+      "split": "development",
+      "source_family": "inventory_inconsistency"
+    },
+    {
+      "case_id": "auth-failure-spike-01",
+      "fault_category": "auth_failure_spike",
+      "input_hash": "8f2cd9499d44dbc28679518fe6adcd8cf99e48d7249bff69fc183276a81ef89f",
+      "split": "development",
+      "source_family": "auth_failure_spike"
+    },
+    {
+      "case_id": "matchmaking-timeout-01",
+      "fault_category": "matchmaking_timeout",
+      "input_hash": "a89ede211535d663e4ad84ce739bcfd20f66b8d233c7989437bfce60f43f36c2",
+      "split": "development",
+      "source_family": "matchmaking_timeout"
+    },
+    {
+      "case_id": "version-anomaly-01",
+      "fault_category": "version_anomaly",
+      "input_hash": "01c84e2ed76db91f33f60b1ae3cc4032b848546d58c081ce14b76f74538cd28d",
+      "split": "development",
+      "source_family": "version_anomaly"
+    }
+  ],
+  "holdout_status": "8 new synthetic topology recipes in holdout-ai-v1, locked to model evaluation; author agent has seen fixtures; see split.json",
+  "file_hash_policy": "SHA-256 of UTF-8 text with LF line endings; input_hash uses existing canonical production payload",
+  "parent_manifest_sha256": "99e798695cce3a5208d57620e091810b4009247074aff47b019da976242e54b1"
+}

@@ -1,0 +1,13 @@
+{
+  "model": "deepseek-flash",
+  "base_url": "https://api.deepseek.com",
+  "api_key_env": "GAMETRACE_LLM_API_KEY",
+  "input_cny_per_million_tokens": 2,
+  "output_cny_per_million_tokens": 8,
+  "price_source": "https://api-docs.deepseek.com/zh-cn/quick_start/pricing/",
+  "price_date": "2026-11-28",
+  "max_budget_cny": 0.15,
+  "max_http_requests": 5,
+  "max_output_tokens": 1000,
+  "max_seconds": 180
+}

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}GameTrace AI · Incident intelligence{% endblock %}
+{% block content %}
+<section class="hero">
+  <div>
+    <p class="eyebrow">GAME SERVICE OPERATIONS / 01</p>
+    <h1>Trace the failure.<br><em>Keep the evidence.</em></h1>
+    <p class="lede">Upload synthetic service events, detect deterministic regressions, and generate constrained incident explanations without turning your logs into instructions.</p>
+  </div>
+  <aside class="brief-card">
+    <span class="card-index">SYSTEM SCOPE</span>
+    <ul>
+      <li>Auth</li><li>Matchmaking</li><li>Inventory</li><li>Rewards</li>
+    </ul>
+    <p class="llm-state {{ 'enabled' if llm_configured else 'degraded' }}">
+      LLM {{ 'configured' if llm_configured else 'offline · baseline available' }}
+    </p>
+  </aside>
+</section>
+
+<section class="workbench">
+  <div class="panel upload-panel">
+    <div class="panel-heading"><span>01</span><h2>Open analysis run</h2></div>
+    <form id="upload-form">
+      <label>Release version<input name="release_version" value="1.1.0" required maxlength="64"></label>
+      <label>Run note<input name="description" placeholder="Candidate build after rewards patch" maxlength="500"></label>
+      <label class="drop-zone">JSONL event log<input type="file" name="log_file" accept=".jsonl,application/json" required><span>Choose a UTF-8 JSONL file</span></label>
+      <button type="submit">Ingest events <span>→</span></button>
+      <p id="upload-status" class="form-status" role="status"></p>
+    </form>
+  </div>
+  <div class="panel ledger-panel">
+    <div class="panel-heading"><span>02</span><h2>Recent run ledger</h2><a class="panel-link" href="/comparisons">Compare releases →</a></div>
+    {% if runs %}
+    <div class="run-list">
+      {% for run in runs %}
+      <a href="/runs/{{ run.id }}" class="run-row">
+        <span class="version">{{ run.release_version }}</span>
+        <span class="run-copy"><strong>{{ run.description or 'Untitled analysis' }}</strong><small>{{ run.event_count }} events · {{ run.finding_count }} findings</small></span>
+        <span class="status status-{{ run.status }}">{{ run.status }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state"><span>∅</span><p>No evidence has entered the system yet.</p></div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

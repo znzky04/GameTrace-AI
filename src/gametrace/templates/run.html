@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Run {{ run.release_version }} · GameTrace AI{% endblock %}
+{% block content %}
+<section class="run-hero">
+  <div>
+    <a class="back-link" href="/">← run ledger</a>
+    <p class="eyebrow">RELEASE INVESTIGATION / {{ run.id[:8] }}</p>
+    <h1>{{ run.release_version }}</h1>
+    <p>{{ run.description or 'No run note provided.' }}</p>
+  </div>
+  <div class="metric-strip">
+    <div><strong>{{ run.event_count }}</strong><span>events</span></div>
+    <div><strong>{{ run.finding_count }}</strong><span>findings</span></div>
+    <div><strong>{{ run.status }}</strong><span>run state</span></div>
+    <div><strong>{{ run.llm_status }}</strong><span>LLM state</span></div>
+  </div>
+</section>
+
+<section class="action-bar">
+  <button class="primary" data-analyze="{{ run.id }}" data-use-llm="false">Rules only</button>
+  <button class="secondary" data-analyze="{{ run.id }}" data-use-llm="true">Analyze with available systems</button>
+  <a href="/api/v1/runs/{{ run.id }}/report?format=markdown">Export .md</a>
+  <a href="/api/v1/runs/{{ run.id }}/report?format=json">Export .json</a>
+  <a href="/comparisons?candidate_run_id={{ run.id }}">Compare release</a>
+  <span id="analysis-status" role="status"></span>
+</section>
+
+<section class="findings-section">
+  <div class="section-heading"><p class="eyebrow">EVIDENCE REGISTER / 03</p><h2>Log findings</h2></div>
+  <p class="lede">INCONCLUSIVE · Check the executed steps and committed ledger before verifying a fix.</p>
+  {% if findings %}
+  <div class="findings-grid">
+    {% for finding in findings %}
+    <article id="finding-{{ finding.id }}" class="finding severity-{{ finding.severity }}">
+      <header><span>{{ finding.rule_id }} · {{ finding.fingerprint[:8] }}</span><span>{{ finding.severity }}</span></header>
+      <h3>{{ finding.title }}</h3>
+      <p class="category">{{ finding.category }}</p>
+      <div class="evidence-list">
+        {% for evidence in finding.evidence %}
+        <div><code>{{ evidence.event_id }}</code><p>{{ evidence.summary }}</p></div>
+        {% endfor %}
+      </div>
+      <div class="timeline">
+        <span class="timeline-label">EVIDENCE TIMELINE</span>
+        {% for item in finding_timelines[finding.id] %}
+        <div class="timeline-event">
+          <time datetime="{{ item.timestamp.isoformat() }}">{{ item.timestamp.strftime('%m-%d %H:%M:%S') }} UTC</time>
+          <span><strong>{{ item.service }}</strong> / {{ item.event_type }}</span>
+          <code>{{ item.request_id }}</code>
+          {% if item.service == 'rewards' %}
+          <code>claim {{ item.claim_instance_id or '?' }} · entry {{ item.entry_id or '?' }} · amount {{ item.amount if item.amount is not none else '?' }}</code>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% set reference = rule_templates[finding.id] %}
+      <div class="diagnosis">
+        <span>Rule template</span>
+        <p>{{ reference.root_cause }}</p>
+        <ol>{% for test in reference.suggested_tests %}<li>{{ test }}</li>{% endfor %}</ol>
+      </div>
+      {% if finding.diagnosis %}
+      <details class="diagnosis">
+        <summary>Model explanation · {{ finding.diagnosis.confidence }}</summary>
+        <p>{{ finding.diagnosis.root_cause }}</p>
+        <p>Evidence: {{ finding.diagnosis.evidence_ids | join(", ") }}</p>
+        <ol>{% for test in finding.diagnosis.suggested_tests %}<li>{{ test }}</li>{% endfor %}</ol>
+      </details>
+      {% endif %}
+      <footer>
+        <button data-feedback="{{ finding.id }}" data-review="accepted">Accept</button>
+        <button data-feedback="{{ finding.id }}" data-review="rejected">Reject</button>
+        <span>{{ finding.review_status }}</span>
+      </footer>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state wide"><p>{{ 'No rule findings in this log.' if run.status in ('completed', 'degraded') else 'Rule analysis is incomplete.' }}</p></div>
+  {% endif %}
+</section>
+{% endblock %}

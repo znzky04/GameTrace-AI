@@ -1,0 +1,43 @@
+{
+  "version": "gametrace-split-v1",
+  "development": [
+    "duplicate-reward-01",
+    "duplicate-reward-02-injection",
+    "duplicate-reward-03",
+    "duplicate-reward-04",
+    "inventory-inconsistency-01",
+    "inventory-inconsistency-02",
+    "inventory-inconsistency-03-injection",
+    "inventory-inconsistency-04",
+    "auth-failure-spike-01",
+    "auth-failure-spike-02",
+    "auth-failure-spike-03",
+    "auth-failure-spike-04-injection",
+    "matchmaking-timeout-01",
+    "matchmaking-timeout-02",
+    "matchmaking-timeout-03-injection",
+    "matchmaking-timeout-04",
+    "version-anomaly-01",
+    "version-anomaly-02-injection",
+    "version-anomaly-03",
+    "version-anomaly-04"
+  ],
+  "holdout": [
+    "hold-grant-triplet-with-check",
+    "hold-grant-separated-by-login",
+    "hold-debit-with-rollback",
+    "hold-two-debits-no-commit",
+    "hold-auth-sixty-percent",
+    "hold-match-just-over-boundary",
+    "hold-match-wait-overrides-latency",
+    "hold-mixed-service-version-tags"
+  ],
+  "holdout_content_version": "holdout-ai-v1",
+  "holdout_state": "locked_not_model_evaluated",
+  "limitations": [
+    "All original 20 fixtures are development because of prior exposure; no artificial 12/8 split.",
+    "Eight new synthetic topology recipes reserved before prompt experimentation; same-domain synthetic data, not external independence.",
+    "Fixture truth validated during authoring; not blind to authoring agent.",
+    "Opening results consumes the holdout for future tuning; keep original results and create a new version."
+  ]
+}

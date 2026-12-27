@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Release comparison · GameTrace AI{% endblock %}
+{% block content %}
+<section class="comparison-hero">
+  <div>
+    <a class="back-link" href="/">← run ledger</a>
+    <p class="eyebrow">Release regression comparison / 04</p>
+    <h1>Compare<br><em>log evidence.</em></h1>
+    <p class="lede">Match the same rule and business identity across two logs. A missing alert can mean a skipped step or incomplete logging.</p>
+  </div>
+</section>
+
+<section class="compare-console">
+  {% macro run_options(selected_id) %}
+    {% for run in runs %}
+    <option value="{{ run.id }}"{% if run.id == selected_id %} selected{% endif %}{% if run.status not in comparable_states %} disabled{% endif %}>{{ run.release_version }} · {{ run.description or run.id[:8] }} · {{ run.status }}</option>
+    {% endfor %}
+  {% endmacro %}
+  <form class="compare-form" method="get" action="/comparisons">
+    <label>Baseline release
+      <select name="baseline_run_id" required>
+        <option value="">Choose baseline</option>
+        {{ run_options(baseline_run_id) }}
+      </select>
+    </label>
+    <div class="compare-arrow" aria-hidden="true">→</div>
+    <label>Candidate release
+      <select name="candidate_run_id" required>
+        <option value="">Choose candidate</option>
+        {{ run_options(candidate_run_id) }}
+      </select>
+    </label>
+    <button type="submit">Compare fingerprints</button>
+  </form>
+</section>
+
+{% if comparison %}
+<p class="lede" role="status"><strong>{{ comparison.verdict }}</strong> · {{ comparison.reason }}</p>
+<section class="comparison-summary" aria-label="Comparison summary">
+  <div><strong>{{ baseline_run.release_version }}</strong><span>baseline</span></div>
+  <div><strong>{{ comparison.baseline_only|length }}</strong><span>baseline only</span></div>
+  <div><strong>{{ comparison.observed_both|length }}</strong><span>both logs</span></div>
+  <div><strong>{{ comparison.candidate_only|length }}</strong><span>candidate only</span></div>
+  <div><strong>{{ candidate_run.release_version }}</strong><span>candidate</span></div>
+</section>
+
+{% macro incident_column(title, label, entries, run_id, tone) %}
+<section class="comparison-column comparison-{{ tone }}">
+  <header><span>{{ label }}</span><h2>{{ title }}</h2><strong>{{ entries|length }}</strong></header>
+  {% if entries %}
+    {% for item in entries %}
+    <a class="comparison-card" href="/runs/{{ run_id }}#finding-{{ item.finding_id }}">
+      <span>{{ item.rule_id }} · {{ item.fingerprint[:8] }}</span>
+      <h3>{{ item.title }}</h3>
+      <p>{{ item.category }}</p>
+      <footer>
+        <span>{{ item.severity }}</span>
+        {% if item.severity_changed %}<span>severity changed</span>{% endif %}
+      </footer>
+    </a>
+    {% endfor %}
+  {% else %}
+  <div class="comparison-empty">No incident instances in this state.</div>
+  {% endif %}
+</section>
+{% endmacro %}
+
+<div class="comparison-board">
+  {{ incident_column('Baseline only', 'CHECK COVERAGE', comparison.baseline_only, baseline_run.id, 'baseline') }}
+  {{ incident_column('Both logs', 'MATCHED FINGERPRINT', comparison.observed_both, candidate_run.id, 'both') }}
+  {{ incident_column('Candidate only', 'REVIEW EVIDENCE', comparison.candidate_only, candidate_run.id, 'new') }}
+</div>
+{% elif comparison_error %}
+<div class="empty-state wide" role="alert"><p>{{ comparison_error }} <a href="/runs/{{ comparison_error.run_id }}">Open run</a></p></div>
+{% elif runs|selectattr('status', 'in', comparable_states)|list|length < 2 %}
+<div class="empty-state wide"><span>Ⅱ</span><p>Create and analyze at least two runs before comparing releases.</p></div>
+{% else %}
+<div class="empty-state wide"><span>↔</span><p>Select a baseline and candidate to reveal instance-level changes.</p></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Evidence-grounded game service incident analysis.">
+    <title>{% block title %}GameTrace AI{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='styles.css') }}">
+    <script defer src="{{ url_for('static', path='app.js') }}"></script>
+    {% block head %}{% endblock %}
+  </head>
+  <body>
+    <div class="grid-noise" aria-hidden="true"></div>
+    <header class="masthead">
+      <a class="brand" href="/" aria-label="GameTrace AI home">
+        <span class="brand-mark">GT</span>
+        <span><strong>GameTrace</strong><small>incident intelligence</small></span>
+      </a>
+      {% if request.url.path == '/lab' %}
+      <a class="panel-link" href="/" lang="zh-CN">返回日志分析</a>
+      {% else %}
+      <a class="panel-link" href="/lab" lang="zh-CN">奖励回归测试台</a>
+      {% endif %}
+      <div class="system-state" style="margin-left: 2rem">
+        <span class="pulse"></span>
+        RULE ENGINE ONLINE
+      </div>
+    </header>
+    <main>{% block content %}{% endblock %}</main>
+    <footer>
+      <span>Evidence before explanation.</span>
+      <a href="/docs">API contract</a>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# IDE and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Build, coverage and logs
+build/
+dist/
+htmlcov/
+.coverage
+*.log
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.egg-info/
+
+# Local models, large data and artifacts
+models/
+checkpoints/
+artifacts/
+data/raw/
+data/private/
+evals/results/*.jsonl
+evals/results/*.csv
+evals/results/*.parquet
+evals/results/llm_*.json
+evals/results/llm_*.jsonl
+
+# Keep small documentation summaries if added later
+!evals/results/README.md

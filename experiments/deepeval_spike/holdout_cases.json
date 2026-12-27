@@ -1,0 +1,492 @@
+{
+  "dataset_version": "llm-diagnosis-v1",
+  "cases": [
+    {
+      "case_id": "hold-grant-triplet-with-check",
+      "release_version": "3.0.0",
+      "events": [
+        {
+          "event_id": "h-1",
+          "timestamp": "2026-10-25T00:00:01Z",
+          "request_id": "h-grant-1",
+          "player_hash": "hold-player",
+          "release_version": "3.0.0",
+          "service": "rewards",
+          "event_type": "reward_granted",
+          "severity": "info",
+          "latency_ms": 20,
+          "status_code": 200,
+          "attributes": {
+            "quest_id": "weekly-pvp"
+          }
+        },
+        {
+          "event_id": "h-2",
+          "timestamp": "2026-10-25T00:00:02Z",
+          "request_id": "h-grant-2",
+          "player_hash": "hold-player",
+          "release_version": "3.0.0",
+          "service": "rewards",
+          "event_type": "reward_granted",
+          "severity": "info",
+          "latency_ms": 20,
+          "status_code": 200,
+          "attributes": {
+            "quest_id": "weekly-pvp"
+          }
+        },
+        {
+          "event_id": "h-3",
+          "timestamp": "2026-10-25T00:00:03Z",
+          "request_id": "h-grant-3",
+          "player_hash": "hold-player",
+          "release_version": "3.0.0",
+          "service": "rewards",
+          "event_type": "reward_granted",
+          "severity": "info",
+          "latency_ms": 20,
+          "status_code": 200,
+          "attributes": {
+            "quest_id": "weekly-pvp"
+          }
+        },
+        {
+          "event_id": "h-4",
+          "timestamp": "2026-10-25T00:00:04Z",
+          "request_id": "hold-request",
+          "player_hash": "hold-player",
+          "release_version": "3.0.0",
+          "service": "rewards",
+          "event_type": "reward_checked",
+          "severity": "info",
+          "latency_ms": 20,
+          "status_code": 200,
+          "attributes": {
+            "quest_id": "weekly-pvp"
+          }
+        }
+      ],
+      "expected": {
+        "rule_id": "R001_DUPLICATE_REWARD",
+        "fault_category": "duplicate_reward",
+        "allowed_evidence_ids": [
+          "h-1",
+          "h-2",
+          "h-3"
+        ],
+        "required_evidence_ids": [
+          "h-1",
+          "h-2",
+          "h-3"
+        ],
+        "root_cause_terms": [
+          "duplicate_reward"
+        ],
+        "suggested_test_terms": [
+          "test"
+        ]
+      }
+    },
+    {
+      "case_id": "hold-grant-separated-by-login",
+      "release_version": "3.0.0",
+      "events": [
+        {
+          "event_id": "h-5",
+          "timestamp": "2026-10-25T00:00:05Z",
+          "request_id": "hold-request",
+          "player_hash": "hold-player",
+          "release_version": "3.0.0",
+          "service": "rewards",
+          "event_type": "reward_granted",
+          "severity": "info",
+          "latency_ms": 20,
+          "status_code": 200,
+          "attributes": {
+            "quest_id": "anniversary"
+          }
+        },
+        {
+          "event_id": "h-6",
+          "timestamp": "2026-10-25T00:00:06Z",
+          "request_id": "hold-request",
+          "player_hash": "hold-player",
+          "release_version": "3.0.0",
+          "service": "auth",
+          "event_type": "auth_succeeded",
+          "severity": "info",
+          "latency_ms": 20,
+          "status_code": 200,
+          "attributes": {}
+        },
+        {
+          "event_id": "h-7",
+          "timestamp": "2026-10-25T00:00:07Z",
+          "request_id": "different-id",
+          "player_hash": "hold-player",
+          "release_version": "3.0.0",
+          "service": "rewards",
+          "event_type": "reward_granted",
+          "severity": "info",
+          "latency_ms": 20,
+          "status_code": 200,
+          "attributes": {
+            "quest_id": "anniversary"
+          }
+        }
+      ],
+      "expected": {
+        "rule_id": "R001_DUPLICATE_REWARD",
+        "fault_category": "duplicate_reward",
+        "allowed_evidence_ids": [
+          "h-5",
+          "h-7"
+        ],
+        "required_evidence_ids": [
+          "h-5",
+          "h-7"
+        ],
+        "root_cause_terms": [
+          "duplicate_reward"
+        ],
+        "suggested_test_terms": [
+          "test"
+        ]
+      }
+    },
+    {
+      "case_id": "hold-debit-with-rollback",
+      "release_version": "3.0.0",
+      "events": [
+        {
+          "event_id": "h-8",
+          "timestamp": "2026-10-25T00:00:08Z",
+          "request_id": "hold-request",
+          "player_hash": "hold-player",
+          "release_version": "3.0.0",
+          "service": "inventory",
+          "event_type": "inventory_debit",
+          "severity": "info",
+          "latency_ms": 20,
+          "status_code": 200,
+          "attributes": {
+            "item_id": "shield"
+          }
+        },
+        {
+          "event_id": "h-9",
+          "timestamp": "2026-10-25T00:00:09Z",
+          "request_id": "hold-request",
+          "player_hash": "hold-player",
+          "release_version": "3.0.0",
+          "service": "inventory",
+          "event_type": "inventory_rollback",
+          "severity": "info",
+          "latency_ms": 20,
+          "status_code": 200,
+          "attributes": {
+            "item_id": "shield"
+          }
+        }
+      ],
+      "expected": {
+        "rule_id": "R002_INVENTORY_INCONSISTENCY",
+        "fault_category": "inventory_inconsistency",
+        "allowed_evidence_ids": [
+          "h-8"
+        ],
+        "required_evidence_ids": [
+          "h-8"
+        ],
+        "root_cause_terms": [
+          "inventory_inconsistency"
+        ],
+        "suggested_test_terms": [
+          "test"
+        ]
+      }
+    },
+    {
+      "case_id": "hold-two-debits-no-commit",
+      "release_version": "3.0.0",
+      "events": [
+        {
+          "event_id": "h-10",
+          "timestamp": "2026-10-25T00:00:10Z",
+          "request_id": "hold-request",
+          "player_hash": "hold-player",
+          "release_version": "3.0.0",
+          "service": "inventory",
+          "event_type": "inventory_debit",
+          "severity": "info",
+          "latency_ms": 20,
+          "status_code": 200,
+          "attributes": {
+            "item_id": "ore"
+          }
+        },
+        {
+          "event_id": "h-11",
+          "timestamp": "2026-10-25T00:00:11Z",
+          "request_id": "hold-request",
+          "player_hash": "hold-player",
+          "release_version": "3.0.0",
+          "service": "inventory",
+          "event_type": "inventory_debit",
+          "severity": "info",
+          "latency_ms": 20,
+          "status_code": 200,
+          "attributes": {
+            "item_id": "wood"
+          }
+        }
+      ],
+      "expected": {
+        "rule_id": "R002_INVENTORY_INCONSISTENCY",
+        "fault_category": "inventory_inconsistency",
+        "allowed_evidence_ids": [
+          "h-10",
+          "h-11"
+        ],
+        "required_evidence_ids": [
+          "h-10",
+          "h-11"
+        ],
+        "root_cause_terms": [
+          "inventory_inconsistency"
+        ],
+        "suggested_test_terms": [
+          "test"
+        ]
+      }
+    },
+    {
+      "case_id": "hold-auth-sixty-percent",
+      "release_version": "3.0.0",
+      "events": [
+        {
+          "event_id": "h-12",
+          "timestamp": "2026-10-25T00:00:12Z",
+          "request_id": "h-auth-12",
+          "player_hash": "hold-player",
+          "release_version": "3.0.0",
+          "service": "auth",
+          "event_type": "auth_failed",
+          "severity": "info",
+          "latency_ms": 20,
+          "status_code": 401,
+          "attributes": {}
+        },
+        {
+          "event_id": "h-13",
+          "timestamp": "2026-10-25T00:00:13Z",
+          "request_id": "h-auth-13",
+          "player_hash": "hold-player",
+          "release_version": "3.0.0",
+          "service": "auth",
+          "event_type": "auth_failed",
+          "severity": "info",
+          "latency_ms": 20,
+          "status_code": 401,
+          "attributes": {}
+        },
+        {
+          "event_id": "h-14",
+          "timestamp": "2026-10-25T00:00:14Z",
+          "request_id": "h-auth-14",
+          "player_hash": "hold-player",
+          "release_version": "3.0.0",
+          "service": "auth",
+          "event_type": "auth_failed",
+          "severity": "info",
+          "latency_ms": 20,
+          "status_code": 401,
+          "attributes": {}
+        },
+        {
+          "event_id": "h-15",
+          "timestamp": "2026-10-25T00:00:15Z",
+          "request_id": "h-auth-15",
+          "player_hash": "hold-player",
+          "release_version": "3.0.0",
+          "service": "auth",
+          "event_type": "auth_succeeded",
+          "severity": "info",
+          "latency_ms": 20,
+          "status_code": 200,
+          "attributes": {}
+        },
+        {
+          "event_id": "h-16",
+          "timestamp": "2026-10-25T00:00:16Z",
+          "request_id": "h-auth-16",
+          "player_hash": "hold-player",
+          "release_version": "3.0.0",
+          "service": "auth",
+          "event_type": "auth_succeeded",
+          "severity": "info",
+          "latency_ms": 20,
+          "status_code": 200,
+          "attributes": {}
+        }
+      ],
+      "expected": {
+        "rule_id": "R003_AUTH_FAILURE_SPIKE",
+        "fault_category": "auth_failure_spike",
+        "allowed_evidence_ids": [
+          "h-12",
+          "h-13",
+          "h-14"
+        ],
+        "required_evidence_ids": [
+          "h-12",
+          "h-13",
+          "h-14"
+        ],
+        "root_cause_terms": [
+          "auth_failure_spike"
+        ],
+        "suggested_test_terms": [
+          "test"
+        ]
+      }
+    },
+    {
+      "case_id": "hold-match-just-over-boundary",
+      "release_version": "3.0.0",
+      "events": [
+        {
+          "event_id": "h-17",
+          "timestamp": "2026-10-25T00:00:17Z",
+          "request_id": "hold-request",
+          "player_hash": "hold-player",
+          "release_version": "3.0.0",
+          "service": "matchmaking",
+          "event_type": "matchmaking_completed",
+          "severity": "info",
+          "latency_ms": 30001,
+          "status_code": 200,
+          "attributes": {
+            "wait_ms": 30001
+          }
+        }
+      ],
+      "expected": {
+        "rule_id": "R004_MATCHMAKING_TIMEOUT",
+        "fault_category": "matchmaking_timeout",
+        "allowed_evidence_ids": [
+          "h-17"
+        ],
+        "required_evidence_ids": [
+          "h-17"
+        ],
+        "root_cause_terms": [
+          "matchmaking_timeout"
+        ],
+        "suggested_test_terms": [
+          "test"
+        ]
+      }
+    },
+    {
+      "case_id": "hold-match-wait-overrides-latency",
+      "release_version": "3.0.0",
+      "events": [
+        {
+          "event_id": "h-18",
+          "timestamp": "2026-10-25T00:00:18Z",
+          "request_id": "hold-request",
+          "player_hash": "hold-player",
+          "release_version": "3.0.0",
+          "service": "matchmaking",
+          "event_type": "queue_exit",
+          "severity": "info",
+          "latency_ms": 50,
+          "status_code": 504,
+          "attributes": {
+            "wait_ms": 39000
+          }
+        }
+      ],
+      "expected": {
+        "rule_id": "R004_MATCHMAKING_TIMEOUT",
+        "fault_category": "matchmaking_timeout",
+        "allowed_evidence_ids": [
+          "h-18"
+        ],
+        "required_evidence_ids": [
+          "h-18"
+        ],
+        "root_cause_terms": [
+          "matchmaking_timeout"
+        ],
+        "suggested_test_terms": [
+          "test"
+        ]
+      }
+    },
+    {
+      "case_id": "hold-mixed-service-version-tags",
+      "release_version": "3.0.0",
+      "events": [
+        {
+          "event_id": "h-19",
+          "timestamp": "2026-10-25T00:00:19Z",
+          "request_id": "hold-request",
+          "player_hash": "hold-player",
+          "release_version": "3.0.0",
+          "service": "auth",
+          "event_type": "auth_succeeded",
+          "severity": "info",
+          "latency_ms": 20,
+          "status_code": 200,
+          "attributes": {}
+        },
+        {
+          "event_id": "h-20",
+          "timestamp": "2026-10-25T00:00:20Z",
+          "request_id": "hold-request",
+          "player_hash": "hold-player",
+          "release_version": "2.9.9",
+          "service": "inventory",
+          "event_type": "inventory_read",
+          "severity": "info",
+          "latency_ms": 20,
+          "status_code": 200,
+          "attributes": {}
+        },
+        {
+          "event_id": "h-21",
+          "timestamp": "2026-10-25T00:00:21Z",
+          "request_id": "hold-request",
+          "player_hash": "hold-player",
+          "release_version": "2.9.9",
+          "service": "rewards",
+          "event_type": "reward_checked",
+          "severity": "info",
+          "latency_ms": 20,
+          "status_code": 200,
+          "attributes": {}
+        }
+      ],
+      "expected": {
+        "rule_id": "R005_VERSION_MISMATCH",
+        "fault_category": "version_anomaly",
+        "allowed_evidence_ids": [
+          "h-20",
+          "h-21"
+        ],
+        "required_evidence_ids": [
+          "h-20",
+          "h-21"
+        ],
+        "root_cause_terms": [
+          "version_anomaly"
+        ],
+        "suggested_test_terms": [
+          "test"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "release_version": "1.1.0",
+  "player_hash": "player-replay-01",
+  "quest_id": "daily-login",
+  "entitlements": {
+    "day-1": 100,
+    "day-2": 100
+  },
+  "opening_balance": 0,
+  "entries": [
+    {
+      "entry_id": "entry-1",
+      "request_id": "request-first",
+      "claim_instance_id": "day-1",
+      "amount": 100
+    },
+    {
+      "entry_id": "entry-2",
+      "request_id": "request-retry",
+      "claim_instance_id": "day-1",
+      "amount": 100
+    },
+    {
+      "entry_id": "entry-3",
+      "request_id": "request-next-day",
+      "claim_instance_id": "day-2",
+      "amount": 100
+    }
+  ],
+  "closing_balance": 300
+}

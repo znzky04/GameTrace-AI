@@ -1,0 +1,32 @@
+{
+  "status": "engineering_ready_real_results_not_run",
+  "authorized_total_budget_cny": 0,
+  "generation_calls_required": 0,
+  "judge_model": null,
+  "judge_config_version": null,
+  "judge_prices_cny_per_million_tokens": null,
+  "framework_target": "deepeval==4.3.1",
+  "planned_answer_count": 15,
+  "planned_repeated_answer_count": 5,
+  "semantic_dimensions": [
+    "evidence_support",
+    "actionability"
+  ],
+  "logical_metric_evaluations_if_separate": 40,
+  "billable_http_requests_upper_bound": 40,
+  "cost_estimate_cny": null,
+  "cost_formula": "sum(input_tokens*input_unit_price+output_tokens*output_unit_price)/1e6; include retries/repair",
+  "blockers": [
+    "15 independent human ratings and complete claim reviews pending; deferred until user reviews the finished engineering",
+    "fixed model, endpoint and verified prices not configured",
+    "explicit positive total model budget not authorized"
+  ],
+  "run_command": "python -m experiments.deepeval_spike.workflow calibrate --mode live --confirm-live --config <local config> --reviews <completed human reviews> --output <new run directory>",
+  "sdk_construction_verified": true,
+  "judge_uncached_http_requests_success_path": 40,
+  "sdk_mock_measured_prompt_utf8_bytes_total": 131948,
+  "sdk_mock_measured_prompt_utf8_bytes_max": 4400,
+  "planned_total_max_output_tokens_success_path": 40000,
+  "token_estimate_is_proxy": true,
+  "cost_proxy_formula_cny": "(131948 * input_price + 40000 * output_price) / 1000000; bytes are not measured tokens; add HTTP wrapper/tokenizer uncertainty"
+}
