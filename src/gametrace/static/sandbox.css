@@ -108,3 +108,21 @@ main { padding-top: clamp(1.4rem, 3vw, 2.6rem); }
   .amounts dd { font-size: 1.3rem; }
   .session { font-size: .76rem; }
 }
+
+.replay { border: 1px solid var(--line); border-top: 0; background: #101a22; padding: 1rem clamp(.8rem, 2.5vw, 1.9rem); }
+.replay-bar { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem 1rem; }
+#sandbox .replay-bar button:not(#replay) { background: transparent; color: var(--signal); padding: .3rem 0; border: none; }
+#sandbox .replay-bar button:not(#replay):enabled:hover { text-decoration: underline; }
+.replay-bar h2, #comparison { margin-right: auto; }
+#sandbox #sequence { color: var(--paper); margin: .4rem 0 .2rem; }
+#replay-result { margin-top: .8rem; padding-top: .65rem; border-top: 1px solid var(--line); }
+#comparison { color: var(--signal); }
+#comparison[data-result="VERIFIED"] { color: var(--mint); }
+#comparison[data-result="FAILED"] { color: var(--fail); }
+#sandbox #diff h3 { margin-top: .5rem; }
+#diff tr.first-difference { background: #322622; box-shadow: inset 3px 0 var(--fail); }
+@media (max-width: 650px) {
+  #replay { width: 100%; }
+  #sandbox .replay-bar { gap: .25rem .8rem; }
+  #sandbox .replay p { font-size: .81rem; }
+}

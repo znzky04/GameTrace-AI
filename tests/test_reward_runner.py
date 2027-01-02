@@ -4,6 +4,7 @@ import json
 import os
 from collections import Counter
 from copy import deepcopy
+from itertools import count, product
 from unittest.mock import Mock
 
 import pytest
@@ -14,7 +15,15 @@ from gametrace.lab_export import export
 from gametrace.log_analysis import detect_duplicate_rewards
 from gametrace.reward_acceptance import DUPLICATES, verify_report
 from gametrace.reward_checks import DAY, PLAN, judge
-from gametrace.reward_runner import BUILDS, _send, candidate_summary, compare_cases, execute
+from gametrace.reward_perf import _reconcile
+from gametrace.reward_runner import (
+    BUILDS,
+    BURST_SIZES,
+    _send,
+    candidate_summary,
+    compare_cases,
+    execute,
+)
 from gametrace.reward_score import evaluate_instances, measure
 from gametrace.schemas import GameEvent
 from tests.test_reward_checks import PLAYER, SPECS, T, trace
@@ -215,6 +224,146 @@ def _refresh(report):
 
 def _fixed(matrix, key):
     return next(c for c in matrix["cases"] if c["id"] == key and c["build"] == "fixed")
+
+
+@pytest.mark.parametrize(
+    ("key", "at"),
+    [
+        ("GT006", "2027-01-01T04:00:01+08:00"),
+        ("GT002", "2026-12-22T08:00:01+08:00"),
+        ("GT008", "2026-12-22T07:59:59+08:00"),
+        ("GT009", "2026-12-22T08:00:01+08:00"),
+    ],
+)
+def test_clock_must_match_plan_even_if_events_agree(matrix, key, at):
+    case = _fixed(matrix, key)
+    request = case["requests"][-1]
+    # GT002 reuses its request ID. GT009's events arrive in reverse order.
+    event = next(e for e in reversed(case["events"]) if e["request_id"] == request["request_id"])
+    request["at"] = event["timestamp"] = at
+    _refresh(matrix)
+    assert case["verdict"] == "NOT_COVERED"
+    assert matrix["candidate"]["status"] == "HOLD"
+    assert verify_report(matrix, functional=True)
+
+
+def test_clock_accepts_equivalent_utc_and_later_new_requests(matrix):
+    _fixed(matrix, "GT006")["requests"][0]["at"] = "2026-12-31T20:00:00Z"
+    for key in ("GT002", "GT009"):
+        _fixed(matrix, key)["requests"][1]["at"] = "2026-12-22T00:00:00Z"
+    retry = _fixed(matrix, "GT008")
+    retry["requests"][1]["at"] = retry["events"][1]["timestamp"] = "2026-12-22T08:00:01+08:00"
+    _refresh(matrix)
+    assert verify_report(matrix, functional=True) == []
+    assert matrix["candidate"]["status"] == "PASS"
+
+
+@pytest.mark.parametrize(
+    ("build", "invalid"),
+    [("normal", 0), ("fixed", None), ("fixed", True), ("fixed", 1.0), ("bad", 1)],
+)
+def test_claim_guard_must_match_build_when_present(matrix, build, invalid):
+    case = next(c for c in matrix["cases"] if c["id"] == "GT001" and c["build"] == build)
+    row = case["claims"][0]
+    row["guard_key"] = None if build == "bad" else 1
+    assert verify_report(matrix, functional=True) == []
+    row["guard_key"] = invalid
+    _refresh(matrix)
+    assert case["verdict"] == "INCONCLUSIVE"
+    assert matrix["candidate"]["status"] == "HOLD"
+    assert verify_report(matrix, functional=True)
+
+
+def test_claim_guard_before_retry_requires_exact_type(matrix):
+    case = _fixed(matrix, "GT008")
+    case["claims"][0]["guard_key"] = 1
+    case["committed_before_retry"]["claims"][0]["guard_key"] = True
+    _refresh(matrix)
+    assert case["verdict"] == "INCONCLUSIVE"
+    assert matrix["candidate"]["status"] == "HOLD"
+    assert verify_report(matrix, functional=True)
+
+
+@pytest.fixture
+def loaded_matrix(matrix):
+    """All bursts share the same two SQL primary key spaces as the functional cases."""
+    ids = count(10_000)
+    for n, mode, build in product(BURST_SIZES, ("hot", "individual"), ("bad", "fixed")):
+        players = 1 if mode == "hot" else n
+        bad = build == "bad"
+        postings = 2 * n if bad else players
+        details = []
+        for index in range(players):
+            player = f"perf-{n}-{mode}-{build}-{index}"
+            claims, ledger = [], []
+            for _ in range(postings // players):
+                cid = next(ids)
+                row = dict(
+                    claim_id=cid,
+                    request_id=f"req-{cid}",
+                    player_id=player,
+                    activity_id="daily_login",
+                    game_day=DAY,
+                )
+                claims.append(dict(row, build=build, guard_key=None if bad else 1))
+                ledger.append(dict(row, entry_id=f"entry-{cid}", amount=100))
+            state = dict(
+                player_exists=True, balance=1000 + 100 * len(ledger), claims=claims, ledger=ledger
+            )
+            details.append(_reconcile(player, build, 1000, state))
+        matrix["performance"].append(
+            dict(
+                users=n,
+                mode=mode,
+                build=build,
+                requests=2 * n,
+                http_failures=0,
+                response_failures=0,
+                players_count=players,
+                business_errors=int(bad) * players,
+                ledger_count=postings,
+                overpaid=(postings - players) * 100,
+                p50_ms=5,
+                p95_ms=5,
+                mean_ms=5,
+                duration_s=0.01,
+                rps=200 * n,
+                reconciliation=details,
+            )
+        )
+    matrix["load_enabled"] = True
+    matrix["environment"]["packages"]["locust"] = "fixture"
+    _refresh(matrix)
+    assert matrix["candidate"]["status"] == "PASS"
+    assert verify_report(matrix) == []
+    return matrix
+
+
+@pytest.mark.parametrize("source", ["functional", "other_burst", "other_player"])
+@pytest.mark.parametrize("key", ["entry_id", "claim_id"])
+def test_burst_rejects_reused_primary_key(loaded_matrix, source, key):
+    bursts = loaded_matrix["performance"]
+    target = bursts[-1]["reconciliation"][-1]
+    origin = {
+        "functional": _fixed(loaded_matrix, "GT001"),
+        "other_burst": bursts[0]["reconciliation"][0],
+        "other_player": bursts[-1]["reconciliation"][0],
+    }[source]
+    target["ledger"][0][key] = origin["ledger"][0][key]
+    if key == "claim_id":
+        target["claims"][0][key] = origin["claims"][0][key]
+    _refresh(loaded_matrix)
+    assert loaded_matrix["candidate"]["status"] == "HOLD"
+    assert verify_report(loaded_matrix)
+
+
+@pytest.mark.parametrize(("index", "invalid"), [(0, 1), (-1, True)])
+def test_burst_rejects_inconsistent_guard(loaded_matrix, index, invalid):
+    detail = loaded_matrix["performance"][index]["reconciliation"][0]
+    detail["claims"][0]["guard_key"] = invalid
+    _refresh(loaded_matrix)
+    assert loaded_matrix["candidate"]["status"] == "HOLD"
+    assert verify_report(loaded_matrix)
 
 
 def _controls(matrix):

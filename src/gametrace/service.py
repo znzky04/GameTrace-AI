@@ -37,7 +37,7 @@ class AnalysisService:
         self.repository.update_run_status(run_id, RunStatus.ANALYZING, "pending")
         events = self.repository.get_events(run_id)
         drafts = analyze_logs(events, run.release_version)
-        findings = self.repository.replace_findings(run_id, drafts)
+        findings = self.repository.replace_findings(run_id, drafts, clear_diagnoses=True)
 
         if not use_llm:
             updated = self.repository.update_run_status(run_id, RunStatus.COMPLETED, "skipped")

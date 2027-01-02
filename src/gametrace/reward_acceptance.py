@@ -114,8 +114,6 @@ def verify_report(report, *, functional=False):
             errors.append("Test identities were reused")
         for group, key in (
             ("events", "event_id"),
-            ("ledger", "entry_id"),
-            ("claims", "claim_id"),
             ("requests", "request_id"),
         ):
             # A request may repeat within GT002, but never across isolated runs.

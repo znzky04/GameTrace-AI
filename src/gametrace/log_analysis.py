@@ -7,12 +7,12 @@ from gametrace.fingerprints import finding_fingerprint
 from gametrace.rules import (
     detect_auth_failure_spike,
     detect_inventory_inconsistency,
-    detect_matchmaking_timeout,
     detect_version_anomaly,
 )
 from gametrace.schemas import EvidenceRef, FindingDraft, GameEvent, Severity
 
 REWARD_RULE = "R001_DUPLICATE_REWARD"
+TIMEOUT_RULE = "R004_MATCHMAKING_TIMEOUT"
 
 
 def reward_id(value: object) -> str | None:
@@ -103,6 +103,43 @@ def detect_duplicate_rewards(events: list[GameEvent]) -> list[FindingDraft]:
             )
         )
     return results
+
+
+def timeout_fingerprint(player: str, request: str) -> str:
+    return finding_fingerprint(TIMEOUT_RULE, json.dumps([player, request], separators=(",", ":")))
+
+
+def detect_matchmaking_timeout(events: list[GameEvent]) -> list[FindingDraft]:
+    """One incident per player and request in this run, with bounded evidence."""
+    groups: dict[tuple[str, str], list[EvidenceRef]] = defaultdict(list)
+    matches = (event for event in events if event.service == "matchmaking")
+    for event in sorted(matches, key=lambda item: (item.timestamp, item.event_id)):
+        if event.event_type != "matchmaking_completed" and event.status_code != 504:
+            continue
+        wait_ms = event.attributes.get("wait_ms", event.latency_ms)
+        if not isinstance(wait_ms, (int, float)) or not wait_ms > 30_000:
+            continue
+        refs = groups[event.player_hash, event.request_id]
+        if len(refs) < 12:
+            refs.append(
+                EvidenceRef(
+                    event_id=event.event_id,
+                    field="attributes.wait_ms" if "wait_ms" in event.attributes else "latency_ms",
+                    summary=f"observed wait time: {wait_ms} ms",
+                )
+            )
+
+    return [
+        FindingDraft(
+            fingerprint=timeout_fingerprint(player, request),
+            rule_id=TIMEOUT_RULE,
+            category="matchmaking_timeout",
+            title=f"Matchmaking exceeded 30 seconds for request {request}",
+            severity=Severity.WARNING,
+            evidence=refs,
+        )
+        for (player, request), refs in sorted(groups.items())
+    ]
 
 
 def analyze_logs(events: list[GameEvent], expected_release_version: str) -> list[FindingDraft]:

@@ -93,7 +93,7 @@ def _clock(value):
 def _in_window(step, at):
     # Explicit test windows keep the oracle independent of reward_api.game_day.
     if step == "活动结束":
-        return at >= _END
+        return at == _END
     if step == "04:00:00":
         return at == _BOUNDARY
     if step == "03:59:59":
@@ -114,9 +114,13 @@ def _same_single_row(rows, first):
         isinstance(rows, list)
         and len(rows) == 1
         and rows[0] == first
-        and _matches(rows[0], **{k: first[k] for k in _IDENTITY})
-        and ("amount" not in first or _matches(rows[0], amount=first["amount"]))
+        and all(type(rows[0][key]) is type(value) for key, value in first.items())
     )
+
+
+def claim_guard_valid(row):
+    """Older traces omit MySQL's generated column. If recorded, it must match the build."""
+    return "guard_key" not in row or _matches(row, guard_key=None if row["build"] == "bad" else 1)
 
 
 def _request_error(spec, case):
@@ -124,6 +128,7 @@ def _request_error(spec, case):
     if not isinstance(requests, list) or len(requests) != len(spec.steps):
         return "INCONCLUSIVE", "缺少逐步请求记录"
     ids = []
+    previous = None
     for step, row in zip(spec.steps, requests, strict=True):
         if not isinstance(row, dict) or row.get("step") != step:
             return "INCONCLUSIVE", "请求记录与执行清单不匹配"
@@ -148,6 +153,12 @@ def _request_error(spec, case):
             return "INCONCLUSIVE", "请求标识、时间、故障参数或响应记录不完整"
         if not _in_window(step, at) or row["fault"] != _FAULT.get(step, "none"):
             return "NOT_COVERED", "未按计划触发指定时间窗口或故障"
+        if previous is not None:
+            if step in ("原请求重发", "并发 B") and at != previous:
+                return "NOT_COVERED", "原请求重发或并发请求的模拟时刻不一致"
+            if at < previous:
+                return "NOT_COVERED", "后续请求的模拟时刻早于前一步"
+        previous = at
         ids.append(row["request_id"])
     if len(set(ids)) != len(ids) - int("原请求重发" in spec.steps):
         return "NOT_COVERED", "重试身份与计划不符"
@@ -159,6 +170,11 @@ def _request_error(spec, case):
 
 
 def _db_error(spec, case, days, amount):
+    return check_postings(spec, case, [(day, amount) for day in days], unit=amount)
+
+
+def check_postings(spec, case, postings, *, unit=None):
+    """Reconcile SQL against explicit (activity day, amount) expectations."""
     if not {"opening", "balance", "claims", "ledger"} <= case.keys():
         return "INCONCLUSIVE", "缺少独立的数据库快照"
     for field in ("opening_player_exists", "player_exists"):
@@ -190,14 +206,17 @@ def _db_error(spec, case, days, amount):
     ):
         return "INCONCLUSIVE", "领取或流水快照缺少可核验的字段"
     posted = Counter((row["game_day"], row["amount"]) for row in entries)
-    if posted != Counter((day, amount) for day in days):
+    if posted != Counter(postings):
+        expected = f"{len(postings)} 笔"
+        if unit is not None:
+            expected += f"各 {unit}"
         total = sum(row["amount"] for row in entries)
         actual = "、".join(f"{r['game_day']} 入账 {r['amount']}" for r in entries)
         return "FAILED", (
-            f"按活动日核对不符，应有 {len(days)} 笔各 {amount}，实有 {len(entries)} 笔共 {total}"
+            f"按活动日核对不符，应有 {expected}，实有 {len(entries)} 笔共 {total}"
             + (f"（{actual}）" if actual else "")
         )
-    if case["opening"] != 1000 or case["balance"] != 1000 + amount * len(days):
+    if case["opening"] != 1000 or case["balance"] != 1000 + sum(value for _, value in postings):
         return "FAILED", "钱包余额与独立预期不一致"
     if len({row["entry_id"] for row in entries}) != len(entries) or len(
         {row["claim_id"] for row in claims}
@@ -214,6 +233,8 @@ def _db_error(spec, case, days, amount):
         for row in claims
     ):
         return "FAILED", "领取权益与流水归属不一致"
+    if not all(claim_guard_valid(row) for row in claims):
+        return "INCONCLUSIVE", "领取记录的唯一性保护列与版本不一致"
     if spec.id == "GT008":
         before = case.get("committed_before_retry")
         if (

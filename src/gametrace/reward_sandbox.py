@@ -31,7 +31,21 @@ _STEPS = {
 _END = "2026-12-31"
 
 
-def _step_error(case, action, attempts, events, already_claimed):
+def available_actions(actions, day, claimed):
+    """Keep interactive play and replay preflight on the same bounded state machine."""
+    if len(actions) >= 20:
+        return []
+    options = ["claim", "timeout"]
+    if actions and actions[-1] != "next_day":
+        options.append("retry")
+    if day != _END:
+        options.append("next_day")
+    if not claimed:
+        options.extend(("race", "rollback", "wrong_amount"))
+    return options
+
+
+def _step_error(case, action, attempts, events, already_claimed, *, new_posts=None):
     """Check this action after the entire independent SQL history has reconciled."""
     day = case["day"]
     expected = []
@@ -51,17 +65,34 @@ def _step_error(case, action, attempts, events, already_claimed):
                 return "INCONCLUSIVE", "缺少回滚前领取记录和连接编号"
             kind, code = "reward_rejected", 503
         else:
-            entry = next(e for e in case["ledger"] if e["game_day"] == day)
-            if not already_claimed and entry["request_id"] not in {
-                r["request_id"] for r in attempts
-            }:
-                return "FAILED", "首次领取记录不属于本步请求"
-            posted = not already_claimed and request_id == entry["request_id"]
+            today = [e for e in case["ledger"] if e["game_day"] == day]
+            posts = new_posts if new_posts is not None else ([] if already_claimed else today)
+            by_request = {entry["request_id"]: entry for entry in posts}
+            if (
+                not today
+                or len(by_request) != len(posts)
+                or not by_request.keys() <= {r["request_id"] for r in attempts}
+            ):
+                return "FAILED", "领取记录不属于本步请求"
+            posted = request_id in by_request
+            entry = by_request.get(request_id, today[0])
             status = "granted" if posted else "already_granted"
             decision = (
                 "posted" if posted else ("unique_conflict" if action == "race" else "prior_read")
             )
-            amount = 100 if posted else 0
+            amount = entry["amount"] if posted else 0
+            # For two actual postings either transaction can acquire the wallet first.
+            balance = case["balance"]
+            if len(posts) == 2:
+                balances = [
+                    r["body"].get("balance") for r in attempts if isinstance(r["body"], dict)
+                ]
+                if not all(type(b) is int for b in balances) or sorted(balances) != [
+                    balance - 100,
+                    balance,
+                ]:
+                    return "FAILED", "双写并发响应与实际钱包余额不符"
+                balance = row["body"]["balance"]
             if action == "timeout":
                 if row["status"] != "READ_TIMEOUT" or row["body"] is not None:
                     return "FAILED", "未观察到预期的客户端读超时"
@@ -71,7 +102,7 @@ def _step_error(case, action, attempts, events, already_claimed):
                 status=status,
                 game_day=day,
                 entry_id=entry["entry_id"],
-                balance=case["balance"],
+                balance=balance,
                 amount=amount,
             ):
                 return "FAILED", "响应与实际入账不一致"
@@ -142,16 +173,7 @@ class Sandbox:
         case = self._case
         if case is None:
             raise ValueError("请先开始新一局")
-        if len(case["actions"]) >= 20:
-            return []
-        actions = ["claim", "timeout"]
-        if case["actions"] and case["actions"][-1] != "next_day":
-            actions.append("retry")
-        if case["day"] != _END:
-            actions.append("next_day")
-        if case["day"] not in self._days:
-            actions.extend(("race", "rollback", "wrong_amount"))
-        return actions
+        return available_actions(case["actions"], case["day"], case["day"] in self._days)
 
     def _result(self):
         case = self._case

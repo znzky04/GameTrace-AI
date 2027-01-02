@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from gametrace.database import EventRecord, FindingRecord, LLMCacheRecord, RunRecord
 from gametrace.fingerprints import finding_fingerprint
-from gametrace.log_analysis import reward_amount, reward_id
+from gametrace.log_analysis import TIMEOUT_RULE, reward_amount, reward_id, timeout_fingerprint
 from gametrace.log_models import LogTimelineItem
 from gametrace.schemas import (
     Diagnosis,
@@ -107,16 +107,30 @@ class Repository:
             for record in records
         ]
 
-    def replace_findings(self, run_id: str, drafts: list[FindingDraft]) -> list[FindingRead]:
+    def replace_findings(
+        self, run_id: str, drafts: list[FindingDraft], *, clear_diagnoses: bool = False
+    ) -> list[FindingRead]:
         run = self.get_run_record(run_id)
+        # Legacy R004 fingerprints only identified the request. Reuse a link
+        # only when the new draft cites that old event in the same run.
+        timeout_keys = {
+            ref.event_id: draft.fingerprint
+            for draft in drafts
+            if draft.rule_id == TIMEOUT_RULE
+            for ref in draft.evidence
+        }
         existing: dict[str, deque[FindingRecord]] = defaultdict(deque)
         for record in sorted(run.findings, key=lambda item: (item.created_at, item.id)):
             key = record.fingerprint or self._legacy_fingerprint(record)
+            if record.rule_id == TIMEOUT_RULE:
+                refs = json.loads(record.evidence_json)
+                if len(refs) == 1:
+                    key = timeout_keys.get(refs[0]["event_id"], record.id)
             existing[key].append(record)
 
         for draft in drafts:
             matches = existing.get(draft.fingerprint)
-            if not matches:
+            if not matches and draft.rule_id != TIMEOUT_RULE:
                 # Older rows predate fingerprints. Reuse the ID when their rule and title match.
                 matches = existing.get(self._legacy_fingerprint(draft))
             evidence = [item.model_dump(mode="json") for item in draft.evidence]
@@ -124,13 +138,17 @@ class Repository:
                 record = matches.popleft()
                 # A thirteenth posting can change the conclusion while all twelve
                 # displayed references remain identical. Revisit that decision too.
-                if (
+                changed = (
                     evidence != json.loads(record.evidence_json)
                     or record.title != draft.title
                     or record.category != draft.category
                     or record.severity != draft.severity
-                ):
+                )
+                if changed:
                     record.review_status = ReviewStatus.UNREVIEWED
+                if changed or clear_diagnoses:
+                    # A new analysis may skip the model or use a different one.
+                    # The service restores only a matching cache hit or fresh answer.
                     record.diagnosis_json = None
             else:
                 record = FindingRecord(id=str(uuid4()), review_status=ReviewStatus.UNREVIEWED)
@@ -167,7 +185,42 @@ class Repository:
         for run_id in (baseline_id, candidate_id):
             if run_id not in inputs:
                 raise NotFoundError(f"run {run_id} not found")
+        self._normalize_timeouts(
+            [
+                item
+                for _, findings in inputs.values()
+                for item in findings
+                if item.rule_id == TIMEOUT_RULE
+            ]
+        )
         return inputs
+
+    def _normalize_timeouts(self, findings: list[FindingRead]) -> None:
+        """Read old and new R004 findings against immutable events without rewriting history."""
+        if not findings:
+            return
+        statement = select(
+            EventRecord.run_id,
+            EventRecord.event_id,
+            EventRecord.player_hash,
+            EventRecord.request_id,
+        ).where(
+            EventRecord.run_id.in_({item.run_id for item in findings}),
+            EventRecord.service == "matchmaking",
+        )
+        keys: dict[tuple[str, str], set[str]] = {
+            (item.run_id, ref.event_id): set() for item in findings for ref in item.evidence
+        }
+        for run_id, event_id, player, request in self.session.execute(statement):
+            if (run_id, event_id) in keys:
+                keys[run_id, event_id].add(timeout_fingerprint(player, request))
+        for item in findings:
+            groups = [keys[item.run_id, ref.event_id] for ref in item.evidence]
+            if groups and all(len(group) == 1 and group == groups[0] for group in groups):
+                item.fingerprint = next(iter(groups[0]))
+            else:
+                # Missing or conflicting evidence cannot establish a cross-run identity.
+                item.fingerprint = finding_fingerprint(TIMEOUT_RULE, f"unverified:{item.id}")
 
     def list_findings(self, run_id: str) -> list[FindingRead]:
         self.get_run_record(run_id)

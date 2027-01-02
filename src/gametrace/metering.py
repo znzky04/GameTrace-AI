@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from gametrace.config import Settings
 from gametrace.database import LLMCacheRecord, ModelRequestRecord
-from gametrace.llm import LLMError
+from gametrace.llm import LLMError, LLMOutputError
 from gametrace.usage import billable_tokens
 
 
@@ -103,7 +103,8 @@ class MeteredTransport(httpx.AsyncBaseTransport):
             else:
                 response = await self.upstream.handle_async_request(request)
                 await response.aread()
-            sent, received = billable_tokens(response.json())
+            payload = response.json()
+            sent, received = billable_tokens(payload)
             cost = (
                 sent * self.settings.llm_input_cny_per_million_tokens
                 + received * self.settings.llm_output_cny_per_million_tokens
@@ -112,4 +113,15 @@ class MeteredTransport(httpx.AsyncBaseTransport):
             self._finish(request_id, None)
             raise BillingStop("cost_unknown") from None
         self._finish(request_id, cost)
+        # A malformed message can still incur a known charge. Only validate
+        # successful responses here so the client can retry HTTP 429 and 5xx.
+        if response.is_success:
+            choices = payload.get("choices")
+            if (
+                not isinstance(choices, list)
+                or not choices
+                or not isinstance(choices[0], dict)
+                or not isinstance(choices[0].get("message"), dict)
+            ):
+                raise LLMOutputError("schema_invalid: expected a chat completion message")
         return response

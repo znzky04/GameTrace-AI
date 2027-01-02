@@ -30,6 +30,15 @@ class LabRuntime:
     def run(self, *, complete, load_enabled):
         return run_lab(self.workspace, self.binary, functional=not load_enabled, complete=complete)
 
+    def replay(self, actions):
+        from gametrace.reward_sandbox import Sandbox
+        from gametrace.sandbox_replay import replay
+
+        self.workspace.mkdir(parents=True, exist_ok=True)
+        # Dispose the pair together, even after an uncertain commit. Never reset the live player.
+        with ephemeral_mysql(self.binary, self.workspace) as dsn, Sandbox(dsn) as game:
+            return replay(game, actions)
+
     def reset(self, build):
         from gametrace.reward_sandbox import Sandbox
 

@@ -98,6 +98,57 @@ def visit_sandbox(page: Page, output: Path) -> None:
         assert refresh.value.request.method == "GET" and refresh.value.json()["state"] == state
         expect(ui("#balance")).to_have_text(str(balance))
         save(f"{width}-{build}-retry")
+        if not bad:
+            # Load a tampered copy. The server sees only the displayed actions.
+            ui("#source").set_input_files(
+                {
+                    "name": "old.json",
+                    "mimeType": "application/json",
+                    "buffer": json.dumps({**state, "balance": 9999, "verdict": "FAILED"}).encode(),
+                }
+            )
+            expect(ui("#sequence")).to_contain_text("已载入")
+        with page.expect_response(api + "/replay", timeout=150_000) as replayed:
+            ui("#replay").click()
+        result = replayed.value
+        assert result.status == 200 and result.request.post_data_json == {
+            "actions": ["claim", "retry"]
+        }
+        pair = result.json()
+        assert pair["first_difference"] == 2 and pair["status"] == "VERIFIED", pair["reason"]
+        assert pair["bad"]["balance"] == 1200 and pair["fixed"]["balance"] == 1100
+        for new in (pair["bad"], pair["fixed"]):
+            assert new["player_id"] not in players
+            players.add(new["player_id"])
+            assert new["requests"][0]["request_id"] == new["requests"][1]["request_id"]
+        assert page.request.get(api).json()["state"] == state
+        expect(ui("#comparison")).to_contain_text("第 2 步")
+        expect(ui("#diff .first-difference")).to_contain_text("+100")
+        expect(ui("#player")).to_have_text(state["player_id"])
+        with page.expect_download() as download:
+            ui("#save-pair").click()
+        path = output / f"{width}-replay.json"
+        download.value.save_as(path)
+        assert json.loads(path.read_bytes()) == pair
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        ui(".replay").screenshot(path=output / f"{width}-replay.png")
+        if not bad:
+            ui("#use-current").click()
+            expect(ui("#replay-result")).to_be_hidden()
+            ui("#source").set_input_files(
+                {
+                    "name": "invalid.json",
+                    "mimeType": "application/json",
+                    "buffer": b'{"actions":["retry"]}',
+                }
+            )
+            expect(ui("#sequence")).to_contain_text("已载入")
+            with page.expect_response(api + "/replay") as rejected:
+                ui("#replay").click()
+            assert rejected.value.status == 422
+            expect(ui("#error")).to_contain_text("动作顺序不可执行")
+            ui("#use-current").click()
+            expect(ui("#error")).to_be_hidden()
         with page.expect_download() as log:
             ui("#export-log").click()
         events_path = output / f"{build}-retry.jsonl"
@@ -165,4 +216,4 @@ def visit_sandbox(page: Page, output: Path) -> None:
     step("retry", 1100)
     ui("#back").click()
     page.wait_for_url("**/lab")
-    print("Manual sandbox: 3 builds, 7 actions, JSON exports and JSONL round trips passed.")
+    print("Manual sandbox: 3 builds, 7 actions, paired replay, JSON and JSONL round trips passed.")

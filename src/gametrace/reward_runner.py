@@ -16,7 +16,7 @@ from sqlalchemy import text
 
 from gametrace.log_analysis import detect_duplicate_rewards
 from gametrace.reward_api import create_reward_app, reward_engine
-from gametrace.reward_checks import PLAN, judge, read_state, trigger_verified
+from gametrace.reward_checks import PLAN, claim_guard_valid, judge, read_state, trigger_verified
 from gametrace.reward_score import evaluate_instances
 from gametrace.schemas import GameEvent
 
@@ -279,7 +279,7 @@ def _burst_valid(p, identities):
 
 
 def burst_issues(performance, cases, load_enabled):
-    """Return validation errors and whether the candidate itself violates a load check."""
+    """Check load outcomes and the SQL identities shared with the functional cases."""
     sizes = BURST_SIZES if load_enabled else ()
     expected = Counter(
         (n, m, b) for n in sizes for m in ("hot", "individual") for b in ("bad", "fixed")
@@ -287,6 +287,7 @@ def burst_issues(performance, cases, load_enabled):
     errors = []
     failed = False
     identities = {c["player_id"] for c in cases}
+    snapshots = list(cases)
     if not isinstance(performance, list):
         return ["Unexpected or missing burst"], False
     if Counter((p["users"], p["mode"], p["build"]) for p in performance) != expected:
@@ -303,6 +304,20 @@ def burst_issues(performance, cases, load_enabled):
         if not valid:
             errors.append(f"Unexpected burst outcome for {p['users']} / {p['mode']} / {p['build']}")
             failed |= p["build"] == "fixed"
+            continue
+        snapshots.extend(p["reconciliation"])
+        if not all(claim_guard_valid(r) for d in p["reconciliation"] for r in d["claims"]):
+            errors.append("Burst claim guard disagrees with build")
+
+    # One database for the whole run. Count only final committed rows, never retry
+    # snapshots or redelivered events. Conflicting evidence alone cannot prove a failure.
+    for table, key in (("ledger", "entry_id"), ("claims", "claim_id")):
+        try:
+            ids = [row[key] for snapshot in snapshots for row in snapshot[table]]
+            if len(ids) != len(set(ids)):
+                errors.append(f"Reused {key} across scenarios")
+        except (KeyError, TypeError):
+            errors.append(f"Incomplete {key} evidence")
     return errors, failed
 
 

@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from gametrace.api import create_app
-from gametrace.database import ModelRequestRecord
+from gametrace.database import LLMCacheRecord, ModelRequestRecord
 from gametrace.llm import OpenAICompatibleDiagnosisClient
 from gametrace.metering import MeteredTransport, reconcile_request, unresolved_requests
 from tests.test_llm import response
@@ -71,6 +71,8 @@ def test_offline_budget_and_cached_answer_without_credentials(settings):
         "missing_usage",
         "timeout",
         "bad_format",
+        "null_message",
+        "list_message",
         "bad_reference",
         "mismatched_total",
         "nonempty_zero",
@@ -90,6 +92,8 @@ def test_billing_and_rule_evidence_survive_provider_failure(settings, kind):
         answer = response("outside" if kind == "bad_reference" else "evt-candidate-reward-1")
         if kind == "missing_usage":
             answer.pop("usage")
+        if kind in {"null_message", "list_message"}:
+            answer["choices"][0]["message"] = None if kind == "null_message" else []
         if kind == "bad_format":
             answer["choices"][0]["message"]["content"] = json.dumps({"wrong": True})
         if kind in {"mismatched_total", "nonempty_zero", "empty_zero"}:
@@ -114,6 +118,8 @@ def test_billing_and_rule_evidence_survive_provider_failure(settings, kind):
             client.post(url, json={"use_llm": True})
             assert len(calls) == 1
         with app.state.container.session_factory() as session:
+            assert result["findings"][0]["diagnosis"] is None
+            assert session.scalar(select(LLMCacheRecord)) is None
             rows = session.scalars(
                 select(ModelRequestRecord).where(ModelRequestRecord.status != "legacy_recorded")
             ).all()
@@ -130,3 +136,67 @@ def test_billing_and_rule_evidence_survive_provider_failure(settings, kind):
         else:
             assert len(rows) == (2 if kind == "bad_format" else 1)
             assert all(row.cost_cny == pytest.approx(0.0006) for row in rows)
+            if kind in {"null_message", "list_message"}:
+                assert result["run"]["llm_status"] == "degraded:LLMOutputError"
+                assert len(calls) == 1 and rows[0].status == "completed"
+                assert unresolved_requests(app.state.container.session_factory) == []
+
+
+@pytest.mark.parametrize("status", [429, 503])
+def test_metered_retry_with_usage_does_not_require_a_success_message(settings, status):
+    settings.llm_budget_cny = 1
+    settings.llm_input_cny_per_million_tokens = 2
+    settings.llm_output_cny_per_million_tokens = 8
+    calls = []
+
+    def reply(request):
+        calls.append(request)
+        answer = response("evt-candidate-reward-1")
+        if len(calls) == 1:
+            return httpx.Response(status, json={"usage": answer["usage"]})
+        return httpx.Response(200, json=answer)
+
+    app = model_app(settings, reply)
+    with TestClient(app) as client:
+        result = client.post(upload(client), json={"use_llm": True}).json()
+        assert result["run"]["status"] == "completed"
+        assert len(calls) == 2
+
+
+def test_reanalysis_only_shows_diagnosis_from_current_request_or_matching_cache(settings):
+    settings.llm_budget_cny = 1
+    settings.llm_input_cny_per_million_tokens = 2
+    settings.llm_output_cny_per_million_tokens = 8
+    calls = []
+
+    def reply(request):
+        calls.append(request)
+        return httpx.Response(200, json=response("evt-candidate-reward-1"))
+
+    app = model_app(settings, reply)
+    with TestClient(app) as client:
+        url = upload(client)
+        report = url.removesuffix("/analyze") + "/report?format=markdown"
+        first = client.post(url, json={"use_llm": True}).json()["findings"][0]
+        cause = first["diagnosis"]["root_cause"]
+        assert cause in client.get(report).text
+        client.patch(f"/api/v1/findings/{first['id']}", json={"review_status": "accepted"})
+        settings.llm_budget_cny = 0
+        for model, use_llm, expected in (
+            ("different-model", True, "budget_exhausted"),
+            ("test-model", True, "completed"),
+            ("test-model", False, "skipped"),
+            ("test-model", True, "completed"),
+        ):
+            settings.llm_model = model
+            app.state.container.llm_client = OpenAICompatibleDiagnosisClient(
+                settings, httpx.MockTransport(reply)
+            )
+            result = client.post(url, json={"use_llm": use_llm}).json()
+            assert result["run"]["llm_status"] == expected
+            finding = result["findings"][0]
+            assert finding["id"] == first["id"] and finding["review_status"] == "accepted"
+            cached = expected == "completed"
+            assert finding["diagnosis"] == (first["diagnosis"] if cached else None)
+            assert (cause in client.get(report).text) == cached
+            assert len(calls) == 1

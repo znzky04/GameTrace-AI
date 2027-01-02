@@ -288,6 +288,27 @@ def attach_lab(
             raise HTTPException(422, "Action unavailable")
         return runtime.act(action)
 
+    @app.post("/api/v1/lab/sandbox/replay")
+    async def replay(request: Request):
+        from gametrace.sandbox_replay import timeline
+
+        data = await _body(request, enabled and runtime is not None, 512)
+        if data.keys() != {"actions"}:
+            raise HTTPException(422, "Expected only actions")
+        try:
+            timeline(data["actions"])
+        except ValueError:
+            raise HTTPException(422, "Invalid replay sequence") from None
+        if not execution.acquire(blocking=False):
+            raise HTTPException(409, "Lab already running")
+        try:
+            result = await run_in_threadpool(runtime.replay, data["actions"])
+            return JSONResponse(result, headers={"Cache-Control": "no-store"})
+        except Exception:
+            raise HTTPException(503, "Replay unavailable") from None
+        finally:
+            execution.release()
+
     @app.post("/api/v1/lab/sandbox")
     async def play(request: Request):
         data = await _body(request, enabled and runtime is not None, 256)

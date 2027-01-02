@@ -65,11 +65,30 @@
     </section>
   </div>
 
+  <section class="replay" aria-labelledby="replay-heading">
+    <div class="replay-bar">
+      <h2 id="replay-heading">双版本回放</h2>
+      <button type="button" id="pick" disabled>载入动作 JSON</button>
+      <input type="file" id="source" accept="application/json,.json" hidden>
+      <button type="button" id="use-current" hidden>用本局动作</button>
+      <button type="button" id="replay" disabled>回放故障版与修复版</button>
+    </div>
+    <p id="sequence">先在上方领取，或载入以前导出的本局 JSON。</p>
+    <p>只读取动作，最多 20 步。两版各用新玩家重新查账，保留当前手动局。</p>
+    <div id="replay-result" hidden>
+      <div class="replay-bar">
+        <strong id="comparison" role="status"></strong>
+        <button type="button" id="save-pair">导出双版证据 ↓</button>
+      </div>
+      <div id="diff"></div>
+    </div>
+  </section>
+
   <details class="guide">
     <summary>自测示例 · 如何证明一次重发导致了重复入账？</summary>
     <ol>
       <li>用故障版开新局，点击「领取」再点「同请求重发」。核对两次请求 ID，查看同日是否出现两笔不同流水，余额是否多出 100 金币。</li>
-      <li>导出本局 JSON，用修复版开新局，重复以上操作。核对第二次响应、流水笔数和余额差额。</li>
+      <li>点击「回放故障版与修复版」，核对首次分歧、流水笔数和余额差额。导出双版证据可查看两名新玩家的请求与事件。</li>
       <li>点击「下一天」，先试「读超时」再重发。核对读超时那一步的余额快照与服务事件，检查客户端没收到响应时数据库是否已入账。</li>
     </ol>
   </details>
